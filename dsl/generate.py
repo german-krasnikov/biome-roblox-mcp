@@ -16,7 +16,7 @@ TARGET = DSL.parent / "server/src/roblox_mcp/_generated.py"
 
 sys.path.insert(0, str(CORE))
 from forward_codegen import render_forward_tools
-from product_codegen import emit, run_project
+from product_codegen import content_lock, emit, run_project
 
 
 def render() -> str:
@@ -56,7 +56,12 @@ def main() -> int:
     options = parser.parse_args()
     check = options.check or options.mode == "check"
     if options.native:
-        return int(not emit({TARGET: render()}, check=check))
+        if not emit({TARGET: render()}, check=check):
+            return 1
+        sources = [SOURCE, DSL / "biome.project", DSL / "project.lock", DSL / "generate.py",
+                   DSL / "studio-properties.core-data", DSL / "playtest.core-data"]
+        lock = content_lock(DSL.parent, sources, [TARGET])
+        return int(not emit({DSL / "content-lock.json": lock}, check=check))
     return run_project(
         DSL, check=check, source=SOURCE, default_source=SOURCE,
         router=TARGET.parent, default_router=TARGET.parent, native_args=[],

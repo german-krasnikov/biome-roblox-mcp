@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from biome_editor.public_names import public_vocabulary
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -58,6 +59,8 @@ async def test_real_biome_stdio_with_mocked_upstream(profile, upstream):
     file, env = upstream
     async with tool_session(profile, env) as session:
         tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+        if profile == "full":
+            assert set(tools) == set(public_vocabulary("roblox"))
         assert "execute_luau" not in tools
         if profile == "compact":
             assert "find_nodes" not in tools and "discover_tools" in tools
