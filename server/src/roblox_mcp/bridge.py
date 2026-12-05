@@ -42,9 +42,7 @@ class RobloxBridge:
             args["marker"] = bounded(marker, "BiomeProject marker")
         target = os.environ.get("BIOME_ROBLOX_STUDIO_ID")
         async with self.studio.connected() as session:
-            instances = await session.instances()
-            if not instances:
-                raise StudioError("No Studio sessions are connected. Open a place and enable Studio as MCP server.")
+            instances = await session.wait_for_session(self.studio.session_wait)
             if target:
                 instance = next((row for row in instances if row["studio_id"] == target), None)
                 if instance is None:

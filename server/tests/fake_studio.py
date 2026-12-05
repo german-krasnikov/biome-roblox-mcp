@@ -16,13 +16,25 @@ def fixture(method, params):
     if method == "initialize":
         return {"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}},
                 "serverInfo": {"name": "fake-studio", "version": "test"}}
+    state = json.loads(STATE.read_text())
     if method == "tools/list":
+        delay = state.get("tool_list_delay", 0)
+        if delay > 0:
+            state["tool_list_delay"] = delay - 1
+            STATE.write_text(json.dumps(state))
+            # Simulate StudioMCP not yet advertising list_roblox_studios.
+            return {"tools": [descriptor("execute_luau", ["studio_id", "datamodel_type", "code"])]}
         return {"tools": [descriptor("list_roblox_studios", []),
                           descriptor("execute_luau", ["studio_id", "datamodel_type", "code"])]}
     if method != "tools/call":
         raise ValueError(method)
-    state = json.loads(STATE.read_text())
     if params["name"] == "list_roblox_studios":
+        delay = state.get("session_delay", 0)
+        if delay > 0:
+            state["session_delay"] = delay - 1
+            STATE.write_text(json.dumps(state))
+            # Simulate Studio not yet connected to this StudioMCP process.
+            return {"content": [{"type": "text", "text": json.dumps([])}]}
         return {"content": [{"type": "text", "text": json.dumps(state["studios"])}]}
     sent = params["arguments"]
     assert sent["datamodel_type"] == "Edit"

@@ -183,15 +183,24 @@ local function run()
         end
         if target[args.property] ~= value then
             local history = game:GetService("ChangeHistoryService")
-            local recording = history:TryBeginRecording("BiomeSetNodeProperty", "Biome Set " .. args.property)
-            if not recording then
-                error("Could not start Studio undo recording; no change made", 0)
-            end
-            local ok, failure = pcall(function() target[args.property] = value end)
-            history:FinishRecording(recording, if ok then Enum.FinishRecordingOperation.Commit
-                else Enum.FinishRecordingOperation.Cancel)
-            if not ok then
-                error(failure, 0)
+            if history:IsRecordingInProgress() then
+                -- execute_luau already holds a recording; apply directly into it
+                -- so the host's undo entry owns the change (GetCanUndo remains true).
+                local ok, failure = pcall(function() target[args.property] = value end)
+                if not ok then
+                    error(failure, 0)
+                end
+            else
+                local recording = history:TryBeginRecording("BiomeSetNodeProperty", "Biome Set " .. args.property)
+                if not recording then
+                    error("Could not start Studio undo recording; no change made", 0)
+                end
+                local ok, failure = pcall(function() target[args.property] = value end)
+                history:FinishRecording(recording, if ok then Enum.FinishRecordingOperation.Commit
+                    else Enum.FinishRecordingOperation.Cancel)
+                if not ok then
+                    error(failure, 0)
+                end
             end
         end
     end
