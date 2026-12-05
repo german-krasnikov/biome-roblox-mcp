@@ -1,0 +1,7 @@
+PROPERTY {name: Name type: string access: read}
+PROPERTY {name: ClassName type: string access: read}
+PROPERTY {name: Position type: Vector3 access: write}
+PROPERTY {name: Size type: positive_vector3 access: write}
+PROPERTY {name: Anchored type: boolean access: write}
+PROPERTY {name: CanCollide type: boolean access: write}
+PROPERTY {name: Transparency type: unit_number access: write}

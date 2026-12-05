@@ -1,0 +1,44 @@
+name: Verify Roblox MCP
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Python and simulated Studio stdio (Linux, no Studio login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.12.1"
+      - name: Verify the DSL dependency pin
+        shell: python
+        run: |
+          import tomllib
+          from pathlib import Path
+
+          packages = tomllib.loads(Path("server/uv.lock").read_text())["package"]
+          core, = (item for item in packages if item["name"] == "biome-editor-core")
+          pin = core["source"]["git"].split("#")[-1]
+          constructs, = (line for line in Path("dsl/biome.project").read_text().splitlines()
+                         if line.startswith("CONSTRUCTS EXT "))
+          assert constructs.split()[-1] == pin, "DSL and Python must use the same core pin"
+      - name: Lint and test with locked Python dependencies
+        run: |
+          uv run --project server --locked ruff check dsl scripts server/src server/tests
+          uv run --project server --locked pytest -c server/pyproject.toml -q server/tests --ignore=server/tests/test_live.py
+      - name: Report coverage
+        run: |
+          echo 'Simulated Studio subprocess and both Biome stdio profiles tested. Official Studio Play and save/reopen are NOT RUN here. Use the README live instructions from an authenticated Studio session.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,2 @@
+SCENARIO {glob: "M?ver" target_id: target control_id: control token_name: Coin score_name: Score}
+EXPECT {initial_target: [-5,2,0] unchanged_control: [5,2,0] initial_score: 0 collected_score: 1}

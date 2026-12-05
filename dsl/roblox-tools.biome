@@ -1,0 +1,31 @@
+SURFACE tools
+
+TOOL find_nodes SCENE RO "Find Workspace descendants by ASCII case-insensitive name glob (* and ?). Only nodes with a BiomeId are addressable by the property tools."
+  FORWARD
+  TAG scene_ready
+  IFACE scene_graph
+  FUNC find_nodes
+  LEVEL ALWAYS
+  ARG pattern str "Name glob (1–128 UTF-8 bytes)"
+  ARG limit int DEFAULT 25 "Maximum result rows (1–50)"
+END
+
+TOOL get_node_property PROPERTIES RO "Read one supported Edit-mode property of a uniquely tagged Roblox instance."
+  FORWARD
+  TAG scene_ready
+  FUNC get_node_property
+  LEVEL ALWAYS
+  ARG node_id str "Exact BiomeId attribute returned by find_nodes"
+  ARG property str "Roblox property name, such as Position, Transparency or Name"
+END
+
+TOOL set_node_property PROPERTIES RW_IDEM "Set and read back one supported Edit-mode property of a uniquely tagged Roblox instance. Does not save the place."
+  FORWARD
+  TAG scene_ready
+  IFACE property_system
+  FUNC set_property
+  LEVEL ALWAYS
+  ARG node_id str "Exact BiomeId attribute returned by find_nodes"
+  ARG property str "Writable BasePart property, such as Position, Anchored or Transparency"
+  ARG value Any "Typed JSON value. Use [x,y,z] for Position or Size."
+END
