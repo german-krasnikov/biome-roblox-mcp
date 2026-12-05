@@ -48,6 +48,51 @@ local function run()
     if args.operation == "probe" then
         return { place = crop(game.Name, 128), place_id = game.PlaceId }
     end
+    if args.operation == "tree" then
+        local maxDepth = args.depth
+        local maxNodes = args.max_nodes
+        local rootNode = world
+        if args.root and args.root ~= "" then
+            for segment in string.gmatch(args.root, "[^/]+") do
+                rootNode = rootNode:FindFirstChild(segment)
+                if rootNode == nil then
+                    error("Root path segment not found: " .. tostring(segment), 0)
+                end
+            end
+        end
+        local id = rootNode:GetAttribute("BiomeId")
+        local rootRow = {
+            name = crop(rootNode.Name, 128),
+            class_name = rootNode.ClassName,
+            biome_id = type(id) == "string" and #id > 0 and #id <= 128 and id or nil,
+            children = {},
+        }
+        local count, truncated = 1, false
+        local queue, head = {}, 1
+        for _, child in rootNode:GetChildren() do
+            table.insert(queue, {node = child, depth = 1, parent_row = rootRow})
+        end
+        while head <= #queue do
+            if count >= maxNodes then truncated = true break end
+            local entry = queue[head]; head += 1
+            local node, depth, parentRow = entry.node, entry.depth, entry.parent_row
+            local nid = node:GetAttribute("BiomeId")
+            local row = {
+                name = crop(node.Name, 128),
+                class_name = node.ClassName,
+                biome_id = type(nid) == "string" and #nid > 0 and #nid <= 128 and nid or nil,
+                children = {},
+            }
+            table.insert(parentRow.children, row)
+            count += 1
+            if depth < maxDepth then
+                for _, child in node:GetChildren() do
+                    table.insert(queue, {node = child, depth = depth + 1, parent_row = row})
+                end
+            end
+        end
+        return {tree = rootRow, truncated = truncated}
+    end
     local find = args.operation == "find"
     local pattern = if find then points(args.pattern) else nil
     local rows, target = {}, nil
@@ -102,6 +147,31 @@ local function run()
     end
     if target == nil then
         error("No Workspace descendant has this BiomeId", 0)
+    end
+    if args.operation == "components" then
+        local children = {}
+        for _, child in target:GetChildren() do
+            table.insert(children, {name = crop(child.Name, 128), class_name = child.ClassName})
+        end
+        local attributes = target:GetAttributes()
+        local propsSummary = nil
+        if target:IsA("BasePart") then
+            local pos, sz = target.Position, target.Size
+            propsSummary = {
+                Position = {pos.X, pos.Y, pos.Z},
+                Size = {sz.X, sz.Y, sz.Z},
+                Anchored = target.Anchored,
+                Transparency = target.Transparency,
+            }
+        end
+        return {
+            node_id = args.node_id,
+            name = crop(target.Name, 128),
+            class_name = target.ClassName,
+            children = children,
+            attributes = attributes,
+            properties_summary = propsSummary,
+        }
     end
     if args.kind ~= "string" and not target:IsA("BasePart") then
         error("This property requires a BasePart", 0)

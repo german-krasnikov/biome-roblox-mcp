@@ -5,10 +5,10 @@
     "dsl/generate.py": "sha256:99e8e7e9fe2b08f0863dc36264269ac799c33270eb2e19aadff296ecc22b91a7",
     "dsl/playtest.core-data": "sha256:c6eeabc2e1d0961aa243bc9f9882ac950201358aa3167563e9322278afe326e2",
     "dsl/project.lock": "sha256:1f44046f27d209cd6624662f931950b57ddb53dc4a180cb533a572122873c012",
-    "dsl/roblox-tools.biome": "sha256:48b56010a69df2204aabc188eaf627294a8ee74e2cac21c005372b86defd07ce",
+    "dsl/roblox-tools.biome": "sha256:f074ea0bb679fc8da06e254e0a6156576bcc7e7495a5f1084b3ceea24d5275fb",
     "dsl/studio-properties.core-data": "sha256:bae596d60fe9bf59118b4f5f4e4cb586eaed5aa84bc06252d0e18f483183861a"
   },
   "targets": {
-    "server/src/roblox_mcp/_generated.py": "sha256:5a53620ea3a8d75e72381c2cc50d3c9578514d7c67652a771507c20208334d93"
+    "server/src/roblox_mcp/_generated.py": "sha256:4712db51938b566d530494dba058ef961365ee8b5232b3a1e32343cbc44e00aa"
   }
 }

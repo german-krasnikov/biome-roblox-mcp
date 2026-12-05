@@ -33,7 +33,29 @@ TOOL_SPECS = {'find_nodes': {'category': 'SCENE',
                        'args': {'node_id': {'type': 'string', 'required': True},
                                 'property': {'type': 'string',
                                              'required': True},
-                                'value': {'type': 'any', 'required': True}}}}
+                                'value': {'type': 'any', 'required': True}}},
+ 'get_scene_tree': {'category': 'SCENE',
+                    'summary': 'Return a hierarchical tree of Workspace '
+                               'descendants up to a given depth. Use this to '
+                               'explore structure before narrowing with '
+                               'find_nodes.',
+                    'effect': 'RO',
+                    'tags': ['scene_ready'],
+                    'args': {'depth': {'type': 'int',
+                                       'required': False,
+                                       'default': 3},
+                             'root': {'type': 'string',
+                                      'required': False,
+                                      'default': ''},
+                             'max_nodes': {'type': 'int',
+                                           'required': False,
+                                           'default': 200}}},
+ 'list_components': {'category': 'SCENE',
+                     'summary': 'Return immediate children and attributes of a '
+                                'BiomeId-tagged Roblox instance.',
+                     'effect': 'RO',
+                     'tags': ['scene_ready'],
+                     'args': {'node_id': {'type': 'string', 'required': True}}}}
 
 
 def register_all(server, bridge, invoke) -> None:
@@ -85,6 +107,38 @@ def register_all(server, bridge, invoke) -> None:
         value: Annotated[JsonValue, Field(description='Typed JSON value. Use [x,y,z] for Position or Size.')],
     ) -> ToolResult:
         return await invoke(bridge.set_property, node_id=node_id, property=property, value=value)
+
+    @server.tool(
+        description='Return a hierarchical tree of Workspace descendants up to a given depth. Use this to explore structure before narrowing with find_nodes.',
+        annotations=ToolAnnotations(
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=False,
+            openWorldHint=False,
+        ),
+    )
+    async def get_scene_tree(
+        *,
+        depth: Annotated[StrictInt, Field(description='Max nesting depth from Workspace (1–10)')] = 3,
+        root: Annotated[StrictStr, Field(description='Optional slash-delimited name path from Workspace, e.g. Folder1/SubFolder')] = '',
+        max_nodes: Annotated[StrictInt, Field(description='Cap on total returned nodes (1–500)')] = 200,
+    ) -> ToolResult:
+        return await invoke(bridge.get_scene_tree, depth=depth, root=root, max_nodes=max_nodes)
+
+    @server.tool(
+        description='Return immediate children and attributes of a BiomeId-tagged Roblox instance.',
+        annotations=ToolAnnotations(
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=False,
+            openWorldHint=False,
+        ),
+    )
+    async def list_components(
+        *,
+        node_id: Annotated[StrictStr, Field(description='Exact BiomeId attribute returned by find_nodes')],
+    ) -> ToolResult:
+        return await invoke(bridge.list_components, node_id=node_id)
 
 PROPERTIES = {'Name': ('string', False),
  'ClassName': ('string', False),

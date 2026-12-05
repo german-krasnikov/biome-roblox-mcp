@@ -46,6 +46,44 @@ def fixture(method, params):
             obj[prop] = args["value"]
             STATE.write_text(json.dumps(state))
         packet["data"] = {"node_id": args["node_id"], "property": prop, "value": obj[prop]}
+    elif args["operation"] == "tree":
+        all_children = [
+            {"name": "Mover", "class_name": "Part", "biome_id": nid, "children": []}
+            for nid in state["places"][sent["studio_id"]]
+        ]
+        max_nodes = args.get("max_nodes", 200)
+        # Root counts as node 1 (matches Luau: count starts at 1,
+        # loop breaks when count >= maxNodes before adding a child).
+        slots = max(0, max_nodes - 1)
+        truncated = len(all_children) > slots
+        packet["data"] = {
+            "tree": {
+                "name": "Workspace",
+                "class_name": "Workspace",
+                "biome_id": None,
+                "children": all_children[:slots],
+            },
+            "truncated": truncated,
+        }
+    elif args["operation"] == "components":
+        nid = args["node_id"]
+        if nid not in state["places"][sent["studio_id"]]:
+            packet = {"ok": False, "error": "No Workspace descendant has this BiomeId"}
+        else:
+            obj = state["places"][sent["studio_id"]][nid]
+            packet["data"] = {
+                "node_id": nid,
+                "name": "Mover",
+                "class_name": "Part",
+                "children": [],
+                "attributes": {"BiomeId": nid},
+                "properties_summary": {
+                    "Position": obj.get("Position", [0, 0, 0]),
+                    "Size": [4.0, 1.0, 2.0],
+                    "Anchored": False,
+                    "Transparency": 0.0,
+                },
+            }
     else:
         raise ValueError(args)
     return {"content": [{"type": "text", "text": "BIOME_STUDIO_RESULT=" + json.dumps(packet)}]}

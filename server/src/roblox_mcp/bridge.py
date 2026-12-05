@@ -88,6 +88,19 @@ class RobloxBridge:
     async def get_node_property(self, node_id: str, property: str) -> dict:
         return await self._edit(operation="get", **self._property(node_id, property, write=False))
 
+    async def get_scene_tree(self, depth: int, root: str, max_nodes: int) -> dict:
+        if not 1 <= depth <= 10:
+            raise StudioError("depth must be between 1 and 10")
+        if not 1 <= max_nodes <= 500:
+            raise StudioError("max_nodes must be between 1 and 500")
+        if root:
+            bounded(root, "Root path")
+        return await self._edit(operation="tree", depth=depth, root=root, max_nodes=max_nodes)
+
+    async def list_components(self, node_id: str) -> dict:
+        bounded(node_id, "BiomeId")
+        return await self._edit(operation="components", node_id=node_id)
+
     async def set_property(self, node_id: str, property: str, value) -> dict:
         args = self._property(node_id, property, write=True)
         kind = args["kind"]

@@ -29,3 +29,22 @@ TOOL set_node_property PROPERTIES RW_IDEM "Set and read back one supported Edit-
   ARG property str "Writable BasePart property, such as Position, Anchored or Transparency"
   ARG value Any "Typed JSON value. Use [x,y,z] for Position or Size."
 END
+
+TOOL get_scene_tree SCENE RO "Return a hierarchical tree of Workspace descendants up to a given depth. Use this to explore structure before narrowing with find_nodes."
+  FORWARD
+  TAG scene_ready
+  IFACE scene_graph
+  FUNC get_scene_tree
+  LEVEL ALWAYS
+  ARG depth int DEFAULT 3 "Max nesting depth from Workspace (1–10)"
+  ARG root str DEFAULT "" "Optional slash-delimited name path from Workspace, e.g. Folder1/SubFolder"
+  ARG max_nodes int DEFAULT 200 "Cap on total returned nodes (1–500)"
+END
+
+TOOL list_components SCENE RO "Return immediate children and attributes of a BiomeId-tagged Roblox instance."
+  FORWARD
+  TAG scene_ready
+  FUNC list_components
+  LEVEL ALWAYS
+  ARG node_id str "Exact BiomeId attribute returned by find_nodes"
+END

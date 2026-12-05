@@ -75,6 +75,47 @@ async def test_real_biome_stdio_with_mocked_upstream(profile, upstream):
                                   {"tool": tool, "args": args, "output": "json"})
             return await call(session, tool, args)
 
+        # Group B: get_scene_tree and list_components (run before mutations)
+        tree_result = await invoke("get_scene_tree", {})
+        assert "tree" in tree_result
+        tree_root = tree_result["tree"]
+        assert tree_root["name"] == "Workspace"
+        assert isinstance(tree_root["children"], list)
+        assert all(
+            "name" in c and "class_name" in c and "biome_id" in c and "children" in c
+            for c in tree_root["children"]
+        )
+
+        # Root counts as node 1; max_nodes=1 leaves no room for children.
+        truncated_tree = await invoke("get_scene_tree", {"max_nodes": 1})
+        assert truncated_tree["truncated"] is True
+        assert len(truncated_tree["tree"]["children"]) == 0
+
+        # max_nodes=2 → root (1) + 1 child; second child is cut off.
+        truncated_tree2 = await invoke("get_scene_tree", {"max_nodes": 2})
+        assert truncated_tree2["truncated"] is True
+        assert len(truncated_tree2["tree"]["children"]) == 1
+
+        comp_result = await invoke("list_components", {"node_id": "target"})
+        assert comp_result["node_id"] == "target"
+        assert comp_result["attributes"]["BiomeId"] == "target"
+        assert comp_result["properties_summary"]["Position"] == [-5, 2, 0]
+        assert all(
+            k in comp_result
+            for k in ("name", "class_name", "children", "attributes", "properties_summary")
+        )
+
+        b4_args = {"node_id": "nonexistent"}
+        if profile == "compact":
+            b4 = await session.call_tool(
+                "read_game_tool",
+                {"tool": "list_components", "args": b4_args, "output": "json"},
+            )
+        else:
+            b4 = await session.call_tool("list_components", b4_args)
+        assert b4.is_error
+        assert "No Workspace descendant" in b4.content[0].text
+
         rows = await invoke("find_nodes", {"pattern": "Mover"})
         assert {row["node_id"] for row in rows["nodes"]} == {"target", "control"}
         bounded = await invoke("find_nodes", {"pattern": "Mover", "limit": 1})
@@ -101,8 +142,19 @@ def test_cli_fail_closed_and_offline(tmp_path, upstream):
         return subprocess.run([str(CLI), *args], env=environment, cwd=tmp_path,
                               capture_output=True, text=True, timeout=90, check=False)
 
-    assert cli("list").stdout.split() == ["find_nodes", "get_node_property", "set_node_property"]
+    tool_list = cli("list").stdout.split()
+    assert "find_nodes" in tool_list
+    assert "get_node_property" in tool_list
+    assert "set_node_property" in tool_list
+    assert "get_scene_tree" in tool_list        # C1
+    assert "list_components" in tool_list       # C1
+    describe_tree = cli("describe", "get_scene_tree")
+    assert "depth" in describe_tree.stdout and "max_nodes" in describe_tree.stdout  # C2
     assert "limit" in cli("describe", "find_nodes").stdout
+    comp_call = cli("call", "list_components", '{"node_id":"target"}')
+    assert comp_call.returncode == 0 and "node_id" in comp_call.stdout  # C3
+    bad_depth = cli("call", "get_scene_tree", '{"depth":0}')
+    assert bad_depth.returncode == 1 and "between 1 and 10" in bad_depth.stderr  # C4
     assert json.loads(cli("doctor").stdout)["studio_id"] == "a"
     no_target = cli("doctor", environment={**env, "BIOME_ROBLOX_STUDIO_ID": ""})
     assert no_target.returncode == 1 and "Multiple Studio sessions" in no_target.stdout
