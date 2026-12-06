@@ -14,3 +14,6 @@ SNAPSHOT_CLASS {id: "Frame" props: ["AnchorPoint","Position","Size","BackgroundC
 SNAPSHOT_CLASS {id: "UISizeConstraint" props: ["MinSize","MaxSize"]}
 SNAPSHOT_CLASS {id: "UICorner" props: ["CornerRadius"]}
 SNAPSHOT_CLASS {id: "Lighting" props: ["Ambient","Brightness","ColorShift_Bottom","ColorShift_Top","FogColor","FogEnd","FogStart","GlobalShadows","OutdoorAmbient","ShadowColor","TimeOfDay"]}
+SNAPSHOT_CLASS {id: "Workspace" props: ["Gravity","FallenPartsDestroyHeight"]}
+SNAPSHOT_CLASS {id: "Players" props: ["RespawnTime","CharacterAutoLoads"]}
+SNAPSHOT_CLASS {id: "StarterPlayer" props: ["CharacterWalkSpeed","CharacterJumpHeight","CharacterJumpPower","CharacterUseJumpPower","CharacterMaxSlopeAngle"]}

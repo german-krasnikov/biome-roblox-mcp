@@ -243,4 +243,11 @@ SNAPSHOT_CLASSES = {'Part': ['CFrame',
               'GlobalShadows',
               'OutdoorAmbient',
               'ShadowColor',
-              'TimeOfDay']}
+              'TimeOfDay'],
+ 'Workspace': ['Gravity', 'FallenPartsDestroyHeight'],
+ 'Players': ['RespawnTime', 'CharacterAutoLoads'],
+ 'StarterPlayer': ['CharacterWalkSpeed',
+                   'CharacterJumpHeight',
+                   'CharacterJumpPower',
+                   'CharacterUseJumpPower',
+                   'CharacterMaxSlopeAngle']}
