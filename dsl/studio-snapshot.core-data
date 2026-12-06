@@ -1,0 +1,16 @@
+SNAPSHOT_CLASS {id: "Part" props: ["CFrame","Size","Color","Transparency","Material","Shape","Anchored","CanCollide","CanTouch","CanQuery","CustomPhysicalProperties"]}
+SNAPSHOT_CLASS {id: "SpawnLocation" props: ["CFrame","Size","Duration","Neutral","AllowTeams"]}
+SNAPSHOT_CLASS {id: "Folder" props: []}
+SNAPSHOT_CLASS {id: "Model" props: ["PrimaryPart"]}
+SNAPSHOT_CLASS {id: "Attachment" props: ["WorldCFrame"]}
+SNAPSHOT_CLASS {id: "PrismaticConstraint" props: ["Attachment0","Attachment1","ActuatorType","LimitsEnabled","LowerLimit","UpperLimit","Speed","ServoMaxForce","LinearResponsiveness"]}
+SNAPSHOT_CLASS {id: "Script" props: ["Source","Disabled"]}
+SNAPSHOT_CLASS {id: "LocalScript" props: ["Source","Disabled"]}
+SNAPSHOT_CLASS {id: "ModuleScript" props: ["Source"]}
+SNAPSHOT_CLASS {id: "BillboardGui" props: ["Size","StudsOffset","AlwaysOnTop"]}
+SNAPSHOT_CLASS {id: "TextLabel" props: ["Text","Font","TextSize","TextColor3","BackgroundTransparency"]}
+SNAPSHOT_CLASS {id: "ScreenGui" props: ["DisplayOrder","ResetOnSpawn"]}
+SNAPSHOT_CLASS {id: "Frame" props: ["AnchorPoint","Position","Size","BackgroundColor3","BackgroundTransparency","BorderSizePixel"]}
+SNAPSHOT_CLASS {id: "UISizeConstraint" props: ["MinSize","MaxSize"]}
+SNAPSHOT_CLASS {id: "UICorner" props: ["CornerRadius"]}
+SNAPSHOT_CLASS {id: "Lighting" props: ["Ambient","Brightness","ColorShift_Bottom","ColorShift_Top","FogColor","FogEnd","FogStart","GlobalShadows","OutdoorAmbient","ShadowColor","TimeOfDay"]}

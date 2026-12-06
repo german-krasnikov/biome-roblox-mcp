@@ -64,3 +64,35 @@ async def test_list_components_valid_calls_edit(bridge):
     })
     await bridge.list_components(node_id="target-001")
     bridge._edit.assert_called_once_with(operation="components", node_id="target-001")
+
+
+@pytest.mark.asyncio
+async def test_get_place_snapshot_negative_page_raises(bridge):
+    with pytest.raises(StudioError, match="page must be >= 0"):
+        await bridge.get_place_snapshot(root="", page=-1, include_source=True)
+
+
+@pytest.mark.asyncio
+async def test_get_place_snapshot_long_root_raises(bridge):
+    with pytest.raises(StudioError, match="at most 128 UTF-8 bytes"):
+        await bridge.get_place_snapshot(root="a" * 200, page=0, include_source=True)
+
+
+@pytest.mark.asyncio
+async def test_get_place_snapshot_valid_calls_edit(bridge):
+    from roblox_mcp._generated import SNAPSHOT_CLASSES
+    bridge._edit = AsyncMock(return_value={"page": 0, "pages": 1, "done": True, "items": []})
+    await bridge.get_place_snapshot(root="", page=0, include_source=True)
+    bridge._edit.assert_called_once_with(
+        operation="snapshot", root="", page=0, include_source=True, allowlist=SNAPSHOT_CLASSES
+    )
+
+
+@pytest.mark.asyncio
+async def test_get_place_snapshot_include_source_false_calls_edit(bridge):
+    from roblox_mcp._generated import SNAPSHOT_CLASSES
+    bridge._edit = AsyncMock(return_value={"page": 0, "pages": 1, "done": True, "items": []})
+    await bridge.get_place_snapshot(root="Workspace", page=0, include_source=False)
+    bridge._edit.assert_called_once_with(
+        operation="snapshot", root="Workspace", page=0, include_source=False, allowlist=SNAPSHOT_CLASSES
+    )

@@ -48,3 +48,13 @@ TOOL list_components SCENE RO "Return immediate children and attributes of a Bio
   LEVEL ALWAYS
   ARG node_id str "Exact BiomeId attribute returned by find_nodes"
 END
+
+TOOL get_place_snapshot SCENE RO "Capture the full instance tree and script Source from the open place. Returns JSON pages; call with page=0 (omit), then page=1, 2, ... until done=true."
+  FORWARD
+  TAG scene_ready
+  FUNC get_place_snapshot
+  LEVEL ALWAYS
+  ARG root str DEFAULT "" "Optional slash-delimited root path (empty = all playable services)"
+  ARG page int DEFAULT 0 "Zero-based page index (each page <55 000 chars)"
+  ARG include_source bool DEFAULT true "Include Script/LocalScript/ModuleScript Source fields"
+END

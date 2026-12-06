@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from ._generated import PROPERTIES
+from ._generated import PROPERTIES, SNAPSHOT_CLASSES
 from .studio import DirectStudio, StudioError
 
 LUAU = Path(__file__).with_name("scene.luau").read_text(encoding="utf-8")
@@ -98,6 +98,17 @@ class RobloxBridge:
     async def list_components(self, node_id: str) -> dict:
         bounded(node_id, "BiomeId")
         return await self._edit(operation="components", node_id=node_id)
+
+    async def get_place_snapshot(self, root: str, page: int, include_source) -> dict:
+        if page < 0:
+            raise StudioError("page must be >= 0")
+        if root:
+            bounded(root, "Root path")
+        # Normalize include_source: JSON bool, Python bool, or string "true"/"false".
+        inc = include_source not in (False, 0, "false", "False", None)
+        return await self._edit(
+            operation="snapshot", root=root, page=page, include_source=inc, allowlist=SNAPSHOT_CLASSES
+        )
 
     async def set_property(self, node_id: str, property: str, value) -> dict:
         args = self._property(node_id, property, write=True)

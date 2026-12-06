@@ -2,13 +2,14 @@
   "schema": 1,
   "sources": {
     "dsl/biome.project": "sha256:1256cf6bf4dad4086b5789a9ab5ce7b0360c5fbc9aa7584a668fcadf61062cdb",
-    "dsl/generate.py": "sha256:99e8e7e9fe2b08f0863dc36264269ac799c33270eb2e19aadff296ecc22b91a7",
+    "dsl/generate.py": "sha256:a80d1db94854a88ecb58f19a9f5457670e2c19eaed127f27ef6667f16296aa60",
     "dsl/playtest.core-data": "sha256:c6eeabc2e1d0961aa243bc9f9882ac950201358aa3167563e9322278afe326e2",
     "dsl/project.lock": "sha256:1f44046f27d209cd6624662f931950b57ddb53dc4a180cb533a572122873c012",
-    "dsl/roblox-tools.biome": "sha256:f074ea0bb679fc8da06e254e0a6156576bcc7e7495a5f1084b3ceea24d5275fb",
-    "dsl/studio-properties.core-data": "sha256:bae596d60fe9bf59118b4f5f4e4cb586eaed5aa84bc06252d0e18f483183861a"
+    "dsl/roblox-tools.biome": "sha256:9c7c6c8fa92beb9022eae1885311cc330e4d97b000eabe0f078802a9e706b85b",
+    "dsl/studio-properties.core-data": "sha256:bae596d60fe9bf59118b4f5f4e4cb586eaed5aa84bc06252d0e18f483183861a",
+    "dsl/studio-snapshot.core-data": "sha256:67397ed4ff03bff9013741caffbe729274bf8a17189b4ccbb50a35cb5b6f69a7"
   },
   "targets": {
-    "server/src/roblox_mcp/_generated.py": "sha256:4712db51938b566d530494dba058ef961365ee8b5232b3a1e32343cbc44e00aa"
+    "server/src/roblox_mcp/_generated.py": "sha256:a0eeefefa0034185269f28de24716d7cfd25ec0e51c9a5e765fce43488ef201f"
   }
 }
