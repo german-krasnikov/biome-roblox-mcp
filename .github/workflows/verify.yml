@@ -45,7 +45,7 @@ jobs:
       - name: Lint and test with locked Python dependencies
         run: |
           uv run --project server --locked ruff check dsl scripts server/src server/tests
-          uv run --project server --locked pytest -c server/pyproject.toml -q server/tests --ignore=server/tests/test_live.py
+          uv run --project server --locked pytest -c server/pyproject.toml -q server/tests --ignore=server/tests/test_live.py -n 3 --dist load
       - name: Report coverage
         run: |
           echo 'Simulated Studio subprocess and both Biome stdio profiles tested. Official Studio Play and save/reopen are NOT RUN here. Use the README live instructions from an authenticated Studio session.' >> "$GITHUB_STEP_SUMMARY"

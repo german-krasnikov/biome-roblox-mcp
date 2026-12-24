@@ -60,6 +60,6 @@ The initial installation was checked against official StudioMCP initialization. 
 ```sh
 python3 dsl/generate.py
 python3 dsl/generate.py --check
-uv run --project server pytest -c server/pyproject.toml
+uv run --project server pytest -c server/pyproject.toml -n 3 --dist load
 uv run --project server ruff check server dsl scripts
 ```
