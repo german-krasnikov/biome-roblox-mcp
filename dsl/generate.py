@@ -41,10 +41,22 @@ def render() -> str:
     playtest = {row["tag"]: row["value"] for row in read("playtest.core-data")}
     if set(playtest) != {"SCENARIO", "EXPECT"}:
         raise ValueError("The live scenario needs a fixture selector and independent expectations")
+    snapshot_rows = read("studio-snapshot.core-data")
+    snapshot_classes: dict = {}
+    for row in snapshot_rows:
+        spec = row["value"]
+        class_id = spec["id"]
+        if row["tag"] != "SNAPSHOT_CLASS" or class_id in snapshot_classes:
+            raise ValueError(f"Invalid snapshot class binding: {row}")
+        props = spec["props"]
+        if not isinstance(props, list) or not all(isinstance(p, str) and p.isidentifier() for p in props):
+            raise ValueError(f"Invalid props for SNAPSHOT_CLASS {class_id!r}: {row}")
+        snapshot_classes[class_id] = props
     return (
         render_forward_tools(SOURCE)
         + f"\nPROPERTIES = {pformat(properties, sort_dicts=False)}\n"
         + f"\nPLAYTEST = {pformat(playtest, sort_dicts=False)}\n"
+        + f"\nSNAPSHOT_CLASSES = {pformat(snapshot_classes, sort_dicts=False)}\n"
     )
 
 
@@ -59,7 +71,8 @@ def main() -> int:
         if not emit({TARGET: render()}, check=check):
             return 1
         sources = [SOURCE, DSL / "biome.project", DSL / "project.lock", DSL / "generate.py",
-                   DSL / "studio-properties.core-data", DSL / "playtest.core-data"]
+                   DSL / "studio-properties.core-data", DSL / "playtest.core-data",
+                   DSL / "studio-snapshot.core-data"]
         lock = content_lock(DSL.parent, sources, [TARGET])
         return int(not emit({DSL / "content-lock.json": lock}, check=check))
     return run_project(

@@ -4,7 +4,44 @@ import re
 import sys
 from pathlib import Path
 
-STATE = Path(sys.argv[1])
+STATE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+
+def _snapshot_items(place: dict, allowlist: dict, include_source: bool) -> list:
+    """Build a flat list of snapshot items from the fake place state."""
+    items = []
+    for nid, obj in place.items():
+        class_name = obj.get("ClassName", "Part")
+        props = {}
+        for prop in allowlist.get(class_name, []):
+            if prop == "Source" and not include_source:
+                continue
+            if prop in obj:
+                props[prop] = obj[prop]
+        items.append({
+            "path": "Workspace/" + obj.get("Name", nid),
+            "class": class_name,
+            "name": obj.get("Name", nid),
+            "props": props,
+            "attributes": {"BiomeId": nid},
+            "tags": [],
+        })
+    return items
+
+
+def _paginate(items: list, char_limit: int) -> list:
+    """Split items into pages under char_limit chars each."""
+    pages, page, chars = [], [], 2
+    for item in items:
+        encoded = json.dumps(item)
+        if chars + len(encoded) + 2 > char_limit and page:
+            pages.append(page)
+            page, chars = [], 2
+        page.append(item)
+        chars += len(encoded) + 2
+    if page:
+        pages.append(page)
+    return pages
 
 
 def descriptor(name, fields):
@@ -16,13 +53,25 @@ def fixture(method, params):
     if method == "initialize":
         return {"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}},
                 "serverInfo": {"name": "fake-studio", "version": "test"}}
+    state = json.loads(STATE.read_text())
     if method == "tools/list":
+        delay = state.get("tool_list_delay", 0)
+        if delay > 0:
+            state["tool_list_delay"] = delay - 1
+            STATE.write_text(json.dumps(state))
+            # Simulate StudioMCP not yet advertising list_roblox_studios.
+            return {"tools": [descriptor("execute_luau", ["studio_id", "datamodel_type", "code"])]}
         return {"tools": [descriptor("list_roblox_studios", []),
                           descriptor("execute_luau", ["studio_id", "datamodel_type", "code"])]}
     if method != "tools/call":
         raise ValueError(method)
-    state = json.loads(STATE.read_text())
     if params["name"] == "list_roblox_studios":
+        delay = state.get("session_delay", 0)
+        if delay > 0:
+            state["session_delay"] = delay - 1
+            STATE.write_text(json.dumps(state))
+            # Simulate Studio not yet connected to this StudioMCP process.
+            return {"content": [{"type": "text", "text": json.dumps([])}]}
         return {"content": [{"type": "text", "text": json.dumps(state["studios"])}]}
     sent = params["arguments"]
     assert sent["datamodel_type"] == "Edit"
@@ -46,18 +95,75 @@ def fixture(method, params):
             obj[prop] = args["value"]
             STATE.write_text(json.dumps(state))
         packet["data"] = {"node_id": args["node_id"], "property": prop, "value": obj[prop]}
+    elif args["operation"] == "tree":
+        all_children = [
+            {"name": "Mover", "class_name": "Part", "biome_id": nid, "children": []}
+            for nid in state["places"][sent["studio_id"]]
+        ]
+        max_nodes = args.get("max_nodes", 200)
+        # Root counts as node 1 (matches Luau: count starts at 1,
+        # loop breaks when count >= maxNodes before adding a child).
+        slots = max(0, max_nodes - 1)
+        truncated = len(all_children) > slots
+        packet["data"] = {
+            "tree": {
+                "name": "Workspace",
+                "class_name": "Workspace",
+                "biome_id": None,
+                "children": all_children[:slots],
+            },
+            "truncated": truncated,
+        }
+    elif args["operation"] == "components":
+        nid = args["node_id"]
+        if nid not in state["places"][sent["studio_id"]]:
+            packet = {"ok": False, "error": "No Workspace descendant has this BiomeId"}
+        else:
+            obj = state["places"][sent["studio_id"]][nid]
+            packet["data"] = {
+                "node_id": nid,
+                "name": "Mover",
+                "class_name": "Part",
+                "children": [],
+                "attributes": {"BiomeId": nid},
+                "properties_summary": {
+                    "Position": obj.get("Position", [0, 0, 0]),
+                    "Size": [4.0, 1.0, 2.0],
+                    "Anchored": False,
+                    "Transparency": 0.0,
+                },
+            }
+    elif args["operation"] == "snapshot":
+        page_idx = args.get("page", 0)
+        include_source = args.get("include_source", True)
+        allowlist = args.get("allowlist", {})
+        items = _snapshot_items(state["places"][sent["studio_id"]], allowlist, include_source)
+        # Paginate at 55000 chars
+        pages = _paginate(items, 55000)
+        if not pages:
+            pages = [[]]
+        if page_idx < 0 or page_idx >= len(pages):
+            packet = {"ok": False, "error": f"page out of range (0..{len(pages)-1})"}
+        else:
+            packet["data"] = {
+                "page": page_idx,
+                "pages": len(pages),
+                "done": page_idx == len(pages) - 1,
+                "items": pages[page_idx],
+            }
     else:
         raise ValueError(args)
     return {"content": [{"type": "text", "text": "BIOME_STUDIO_RESULT=" + json.dumps(packet)}]}
 
 
-for line in sys.stdin:
-    call = json.loads(line)
-    if "id" not in call:
-        continue
-    reply = {"jsonrpc": "2.0", "id": call["id"]}
-    try:
-        reply["result"] = fixture(call["method"], call.get("params", {}))
-    except (AssertionError, KeyError, ValueError, OSError) as exc:
-        reply["error"] = {"code": -32603, "message": str(exc)}
-    print(json.dumps(reply), flush=True)
+if __name__ == "__main__":
+    for line in sys.stdin:
+        call = json.loads(line)
+        if "id" not in call:
+            continue
+        reply = {"jsonrpc": "2.0", "id": call["id"]}
+        try:
+            reply["result"] = fixture(call["method"], call.get("params", {}))
+        except (AssertionError, KeyError, ValueError, OSError) as exc:
+            reply["error"] = {"code": -32603, "message": str(exc)}
+        print(json.dumps(reply), flush=True)

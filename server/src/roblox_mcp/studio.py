@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,6 +15,10 @@ from mcp.types import CallToolResult, TextContent
 
 LIST = "list_roblox_studios"
 RUN = "execute_luau"
+# Max seconds to wait for Studio to register its session within one connection.
+SESSION_WAIT_SECS: float = 15.0
+# Poll interval when waiting for catalog or session readiness.
+SESSION_POLL_INTERVAL: float = 0.5
 RESULT_PREFIX = "BIOME_STUDIO_RESULT="
 MAC_STUDIO_MCP = "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP"
 
@@ -120,14 +125,23 @@ def underlying_error(exc: Exception) -> str:
 
 
 class DirectStudio:
-    def __init__(self, process: StdioServerParameters | None = None, *, timeout: float = 20):
+    def __init__(
+        self,
+        process: StdioServerParameters | None = None,
+        *,
+        timeout: float = 20,
+        session_wait: float = SESSION_WAIT_SECS,
+    ):
         self.process = process
         self.timeout = timeout
+        self.session_wait = session_wait
 
     @asynccontextmanager
     async def connected(self):
+        # Allow time for connection + catalog polling + session polling.
+        total_timeout = self.timeout + 2 * self.session_wait
         try:
-            with anyio.fail_after(self.timeout):
+            with anyio.fail_after(total_timeout):
                 async with (
                     stdio_client(self.process or command()) as (reader, writer),
                     ClientSession(reader, writer) as session,
@@ -135,7 +149,17 @@ class DirectStudio:
                     await session.initialize()
                     tools = await session.list_tools()
                     catalog = {tool.name: tool.input_schema for tool in tools.tools}
-                    yield StudioSession(session, catalog)
+                    # Poll until LIST appears in the tool catalog (startup race).
+                    deadline = time.monotonic() + self.session_wait
+                    while LIST not in catalog and time.monotonic() < deadline:
+                        await anyio.sleep(SESSION_POLL_INTERVAL)
+                        tools = await session.list_tools()
+                        catalog = {tool.name: tool.input_schema for tool in tools.tools}
+                    studio_session = StudioSession(session, catalog)
+                    # Poll until at least one Studio instance registers with StudioMCP.
+                    if LIST in catalog and self.session_wait > 0:
+                        await studio_session.wait_for_session(self.session_wait)
+                    yield studio_session
         except Exception as exc:
             if isinstance(exc, StudioError):
                 raise
@@ -162,6 +186,20 @@ class StudioSession:
 
     async def instances(self) -> list[dict]:
         return studio_instances(await self.call(LIST, {}))
+
+    async def wait_for_session(self, timeout: float) -> list[dict]:
+        """Poll list_roblox_studios until at least one session appears or timeout expires."""
+        deadline = time.monotonic() + timeout
+        while True:
+            rows = await self.instances()
+            if rows:
+                return rows
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise StudioError(
+                    "No Studio sessions are connected. Open a place and enable Studio as MCP server."
+                )
+            await anyio.sleep(min(SESSION_POLL_INTERVAL, remaining))
 
     async def edit(self, studio_id: str, code: str) -> dict:
         return await self.execute(studio_id, code, datamodel_type="Edit")

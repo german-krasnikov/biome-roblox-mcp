@@ -6,9 +6,9 @@ Roblox Studio MCP server and CLI for Claude Code, Codex, Cursor and other AI cli
 
 [![Two Roblox places, arena and lobby, each with two parts named Mover. A request meant only for lobby is refused in arena, where nothing moves. In lobby the part with the ID target moves past its twin to 12.375, 2, 0, and the twin stays.](docs/assets/film.svg)](#see-a-place-say-no)
 
-Illustration of the documented commands. The project marker stays `lobby`; you point Biome at `arena` first, then at `lobby`. [Try the refusal yourself](#see-a-place-say-no).
+Illustration of the documented commands. The project marker stays `lobby`; `BIOME_ROBLOX_STUDIO_ID` points at `arena` first, then at `lobby`. [Try the refusal yourself](#see-a-place-say-no).
 
-Give a part an ID, then move, resize, fade or anchor it from your AI client or a terminal. Set a project marker, and Biome refuses to edit a place that does not carry it. It uses Roblox's official Studio MCP server and adds no plugin.
+Let your AI client read the object tree and the scripts of an open place. Give a part an ID, then move, resize, fade or anchor it. Set a project marker, and Biome refuses to work in a place that does not carry it. It uses Roblox's official Studio MCP server and adds no plugin.
 
 [Quick start](#quick-start) · [Your own place](#use-it-in-your-own-place) · [Limits](#limits-and-safety) · [Biome or Roblox's own MCP](#roblox-studio-mcp-or-biome)
 
@@ -16,7 +16,7 @@ Give a part an ID, then move, resize, fade or anchor it from your AI client or a
 
 In a small demo place, you move one of two parts that share a name. You need Roblox Studio with a signed-in account, Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the right Python for you. The commands are for a macOS terminal.
 
-**Early version.** No run in a real Studio is recorded yet. The tests use a simulated Studio, and the replies shown below come from it. Start with the demo place, not with your own game.
+**Early version.** The maintainer's [notes](AI/README.md#runs-in-a-real-studio) record a read, a move, an undo and a playtest in a real Studio on December 5, 2026. The refusal below is tested only against a simulated Studio, which also produced the replies shown here. Start with the demo place, not with your own game.
 
 **1. Install the `rbiome` command and make the demo place.**
 
@@ -40,7 +40,7 @@ export BIOME_ROBLOX_PROJECT_MARKER=lobby
 rbiome doctor
 ```
 
-Look for `"state": "Up"`. **Not connecting?** With `"state": "Down"`, the `message` beside it gives the reason. Check that the switch from step 2 is on, that only one Studio window is open, and that it holds `Lobby.rbxlx`.
+Look for `"state": "Up"`. Each command needs a few seconds to reach Studio, and gives up after about 15 if no Studio is connected. **Not connecting?** With `"state": "Down"`, the `message` beside it gives the reason. Check that the switch from step 2 is on, that only one Studio window is open, and that it holds `Lobby.rbxlx`.
 
 **4. Move the blue part.**
 
@@ -61,7 +61,7 @@ The blue `Mover` jumps past its purple twin to 12.375, 2, 0. The reply holds the
 <details>
 <summary>Several Studio windows, another Studio location, install without a clone</summary>
 
-- **Several windows.** Biome refuses to pick one for you. `rbiome doctor` then answers `Down` and names up to five Studio IDs in `message`. Set `BIOME_ROBLOX_STUDIO_ID` to the one you want. A window can get a new ID when its place closes, so unset the variable and run `rbiome doctor` again.
+- **Several windows.** `rbiome doctor` lists up to five IDs in `message`. Set `BIOME_ROBLOX_STUDIO_ID` to the one you want. Without it, Biome can pick the window that connects first. If your ID is not found, try again; a window can get a new one when its place closes.
 - **Another location.** Biome looks for Roblox's MCP server in `/Applications/RobloxStudio.app` on macOS and in `%LOCALAPPDATA%\Roblox\mcp.bat` on Windows. For any other path, set `BIOME_ROBLOX_MCP_COMMAND` to a JSON array such as `["/path/to/StudioMCP"]`.
 - **No clone.** This installs the command without the demo place:
 
@@ -89,9 +89,7 @@ BiomeProject marker does not match the selected place
 
 Now run it again without the first line. Your terminal still expects `lobby`, so the part moves back to -5, 2, 0.
 
-The check runs inside Studio, in the same script as the edit, before anything changes. It works only when you set a marker. Without one, Biome edits the one place that is open.
-
-The film shows the same check from the other side: the marker stays `lobby`, and `BIOME_ROBLOX_STUDIO_ID` points at a window that holds `arena`.
+The check runs inside Studio, in the same script as the edit, before anything changes. It works only when you set a marker. Without one, Biome edits the place it finds open.
 
 ## Connect Claude Code, Codex or Cursor
 
@@ -139,7 +137,14 @@ Move target to 12.375, 2, 0 and tell me the position you read back.
 
 ## Use it in your own place
 
-Give the part an ID and the place a marker. For a part named `Lamp` directly in Workspace, run this in Studio's Command Bar:
+Close the demo and open your place. Look at it first, without IDs and without the demo's marker:
+
+```sh
+unset BIOME_ROBLOX_PROJECT_MARKER
+rbiome tree --json
+```
+
+You get names, classes and IDs from Workspace, three levels deep. To change a part or read a single object, give it a unique ID, and the place a marker. For a part named `Lamp` directly in Workspace, run this in Studio's Command Bar:
 
 ```lua
 workspace.Lamp:SetAttribute("BiomeId", "lamp")
@@ -155,21 +160,21 @@ rbiome call get_node_property '{"node_id":"lamp","property":"Position"}' --json
 
 Change `lobby` to `my-place` in your AI client's configuration too. For several places, add one entry per place, each with its own marker. If they are open at the same time, each entry also needs its `BIOME_ROBLOX_STUDIO_ID`.
 
-- Only objects with a unique `BiomeId` can be read or changed, and only parts can be changed. `find_nodes` also lists objects that have no ID.
-- A copied place keeps its marker, so set a different one in the copy.
+A copied place keeps its marker, so set a different one in the copy.
 
 ## What you can ask for
 
 Replace the example IDs with your own.
 
+- **See the tree.** "Show me what is in Workspace." You get 50 objects at first. Your AI can ask for up to 500.
+- **Read the place.** "Take a snapshot and explain the scripts." You get objects, attributes, tags and script source from Workspace, Lighting, ServerScriptService, StarterGui, ReplicatedStorage and StarterPlayerScripts. Ask for JSON output if the reply is cut.
+- **Look inside an object.** "What is inside `door`?" You get its direct children and attributes.
 - **Find by name.** "Find everything named `Door*`." You get the name, class and ID of each match in Workspace, 25 by default and 50 at most. `*` and `?` are wildcards.
 - **Move.** "Move `lamp` to 0, 10, 0." Sets `Position`.
 - **Resize.** "Make `platform` 12 by 1 by 8 studs." Sets `Size`.
-- **Fade.** "Make `glass` half transparent." Sets `Transparency` to 0.5.
-- **Switch collisions.** "Let players walk through `door`." Sets `CanCollide` to false.
-- **Anchor.** "Anchor `crate`." Sets `Anchored` to true.
+- **Fade, let players through, anchor.** "Make `glass` half transparent." Sets `Transparency`, `CanCollide` or `Anchored`.
 
-In a terminal, `rbiome list` shows the three commands behind these requests. `rbiome describe set_node_property` shows what one of them expects.
+In a terminal, `rbiome list` shows the six commands behind these requests. `rbiome describe set_node_property` shows what one of them expects.
 
 ## How it works
 
@@ -182,24 +187,28 @@ In a terminal, `rbiome list` shows the three commands behind these requests. `rb
 
 ## Limits and safety
 
-- **The place check is opt-in.** No marker, no check. Set it in every terminal and AI client you use.
+- **The place check is opt-in.** No marker, no check. Set it in every terminal and AI client you use, above all with several windows open.
 - **It covers Biome only.** If your client is also connected to Roblox's own MCP server, that server can still change any place you can open.
-- **Five properties, nothing else.** Biome changes `Position`, `Size`, `Transparency`, `CanCollide` and `Anchored`. It can read `Name` and `ClassName` but not change them. It does not create, delete, script, playtest, save or publish.
-- **Undo.** The code records one Studio undo step per change. If recording cannot start, it changes nothing. Not yet confirmed in a real Studio.
+- **It changes five properties, nothing else:** `Position`, `Size`, `Transparency`, `CanCollide` and `Anchored`. It does not create, delete, write scripts, playtest, save or publish.
+- **A snapshot sends your script source to your AI client.** Ask for `include_source: false` to leave it out. Only [these classes](dsl/studio-snapshot.core-data) come with properties, so a MeshPart has no position or size.
+- **Very long replies fail.** One script above about 60,000 characters, or a tree of several hundred objects with long names, can be too much.
+- **Undo.** Studio's Undo restores the old value. If Biome cannot record an undo step, it changes nothing.
 - **Edit mode only.** The code refuses to work while the place is running. Not yet confirmed in a real Studio.
-- **Large places.** Reading or changing a property is refused above 10,000 objects in Workspace or deeper than 32 levels, because Biome cannot prove that the ID is unique.
-- **Timeout.** If Studio does not answer within 20 seconds, the outcome is unknown. Read the value, or run the same command again: it sets the same value.
+- **Large places.** Above 10,000 objects in Workspace or deeper than 32 levels, anything that needs an ID is refused, because Biome cannot prove that the ID is unique.
+- **Timeout.** If Studio does not answer within 50 seconds, the outcome is unknown. Read the value, or run the same command again: it sets the same value.
 
 ## Roblox Studio MCP or Biome?
 
 Checked December 25, 2026, against [Roblox's documentation](https://create.roblox.com/docs/studio/mcp).
 
 - **Choose Roblox's Studio MCP server** for scripts, playtests, screenshots, assets and building. It is built into Studio.
-- **Choose Biome** for small changes to parts you have tagged. Your AI sends an ID, a property and a value, not Luau code.
+- **Choose Biome** for small changes to parts you have tagged, with an optional check that the right place is open. Your AI sends an ID, a property and a value, not Luau code.
+
+Both can read the object tree and scripts.
 
 ## Contributing
 
-The most useful contribution right now is a recorded run in a real Studio. The steps are under [Live acceptance](AI/README.md#live-acceptance). For the source map, tests and generated files, start with [AI/README.md](AI/README.md).
+The most useful contribution right now is a recorded run of the refusal, and of save and reopen, in a real Studio. The steps are under [Live acceptance](AI/README.md#live-acceptance). For the source map, tests and generated files, start with [AI/README.md](AI/README.md).
 
 ## More from Biome
 

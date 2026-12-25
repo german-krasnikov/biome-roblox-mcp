@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from ._generated import PROPERTIES
+from ._generated import PROPERTIES, SNAPSHOT_CLASSES
 from .studio import DirectStudio, StudioError
 
 LUAU = Path(__file__).with_name("scene.luau").read_text(encoding="utf-8")
@@ -42,9 +42,7 @@ class RobloxBridge:
             args["marker"] = bounded(marker, "BiomeProject marker")
         target = os.environ.get("BIOME_ROBLOX_STUDIO_ID")
         async with self.studio.connected() as session:
-            instances = await session.instances()
-            if not instances:
-                raise StudioError("No Studio sessions are connected. Open a place and enable Studio as MCP server.")
+            instances = await session.wait_for_session(self.studio.session_wait)
             if target:
                 instance = next((row for row in instances if row["studio_id"] == target), None)
                 if instance is None:
@@ -87,6 +85,30 @@ class RobloxBridge:
 
     async def get_node_property(self, node_id: str, property: str) -> dict:
         return await self._edit(operation="get", **self._property(node_id, property, write=False))
+
+    async def get_scene_tree(self, depth: int, root: str, max_nodes: int) -> dict:
+        if not 1 <= depth <= 10:
+            raise StudioError("depth must be between 1 and 10")
+        if not 1 <= max_nodes <= 500:
+            raise StudioError("max_nodes must be between 1 and 500")
+        if root:
+            bounded(root, "Root path")
+        return await self._edit(operation="tree", depth=depth, root=root, max_nodes=max_nodes)
+
+    async def list_components(self, node_id: str) -> dict:
+        bounded(node_id, "BiomeId")
+        return await self._edit(operation="components", node_id=node_id)
+
+    async def get_place_snapshot(self, root: str, page: int, include_source) -> dict:
+        if page < 0:
+            raise StudioError("page must be >= 0")
+        if root:
+            bounded(root, "Root path")
+        # Normalize include_source: JSON bool, Python bool, or string "true"/"false".
+        inc = include_source not in (False, 0, "false", "False", None)
+        return await self._edit(
+            operation="snapshot", root=root, page=page, include_source=inc, allowlist=SNAPSHOT_CLASSES
+        )
 
     async def set_property(self, node_id: str, property: str, value) -> dict:
         args = self._property(node_id, property, write=True)
