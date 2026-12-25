@@ -1,63 +1,217 @@
 # Biome MCP for Roblox Studio
 
-A Biome editor adapter for the official local StudioMCP transport. It exposes three generated engine commands through the shared compact/full MCP profiles and the shared engine CLI.
+**Change the exact Roblox part you mean, and read the new value back.**
 
-| Command | Scope |
-| --- | --- |
-| `find_nodes` | Find Workspace descendants by name glob. `*` and `?` work, with ASCII case folding. Returns at most 50 rows and reports truncation. |
-| `get_node_property` | Read a single supported Edit property by a unique string `BiomeId` attribute. |
-| `set_node_property` | Write and read back one supported Edit property with Studio undo recording. Does not save or publish. |
+Roblox Studio MCP server and CLI for Claude Code, Codex, Cursor and other AI clients · macOS (Windows untested) · runs on your machine · free, MIT license
 
-Use the returned `node_id` to distinguish same-named instances. Untagged instances are visible but not addressable for property tools. IDs must be unique across Workspace. Ambiguous IDs, oversized scans, and unavailable Studio sessions fail closed.
+[![Two Roblox places, arena and lobby, each with two parts named Mover. A request meant only for lobby is refused in arena, where nothing moves. In lobby the part with the ID target moves past its twin to 12.375, 2, 0, and the twin stays.](docs/assets/film.svg)](#see-a-place-say-no)
 
-## Install and connect
+Illustration of the documented commands. The project marker stays `lobby`; you point Biome at `arena` first, then at `lobby`. [Try the refusal yourself](#see-a-place-say-no).
 
-Install from this checkout and run the CLI from any directory.
+Give a part an ID, then move, resize, fade or anchor it from your AI client or a terminal. Set a project marker, and Biome refuses to edit a place that does not carry it. It uses Roblox's official Studio MCP server and adds no plugin.
+
+[Quick start](#quick-start) · [Your own place](#use-it-in-your-own-place) · [Limits](#limits-and-safety) · [Biome or Roblox's own MCP](#roblox-studio-mcp-or-biome)
+
+## Quick start
+
+In a small demo place, you move one of two parts that share a name. You need Roblox Studio with a signed-in account, Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the right Python for you. The commands are for a macOS terminal.
+
+**Early version.** No run in a real Studio is recorded yet. The tests use a simulated Studio, and the replies shown below come from it. Start with the demo place, not with your own game.
+
+**1. Install the `rbiome` command and make the demo place.**
 
 ```sh
-uv tool install /absolute/path/to/biome-roblox-mcp/server
-rbiome list
-rbiome describe find_nodes
-rbiome skills roblox-scene
+git clone https://github.com/german-krasnikov/biome-roblox-mcp.git
+cd biome-roblox-mcp
+uv tool install ./server
+uv run --no-project --python '>=3.10' scripts/make_demo.py test-project/Lobby.rbxlx --marker lobby
+export BIOME_ROBLOX_PROJECT_MARKER=lobby
 ```
 
-Open a place in Roblox Studio. In Assistant settings, find MCP Servers and enable **Studio as MCP server**. The bridge defaults to the official StudioMCP executable on macOS and the Roblox MCP launcher on Windows. Set `BIOME_ROBLOX_MCP_COMMAND` to a JSON command array for a non-default installation. [Roblox Studio MCP setup](https://create.roblox.com/docs/studio/mcp)
+`lobby` is the project marker, a name stored in the demo place. The last line tells Biome to work only in a place with that marker.
+
+**`rbiome: command not found`?** Run `uv tool update-shell` and open a new terminal. Then return to this folder and repeat the `export` line.
+
+**2. Open the place in Studio.** Close other Studio windows and open `test-project/Lobby.rbxlx`. In **Assistant**, open **… > Manage MCP Servers** or **… > Settings > MCP Servers**, depending on your version. Turn on **Enable Studio as MCP server**.
+
+**3. Check the connection.**
 
 ```sh
 rbiome doctor
-rbiome call find_nodes '{"pattern":"Mov*","limit":10}' --json
-rbiome call get_node_property '{"node_id":"target","property":"Position"}' --json
-rbiome call set_node_property '{"node_id":"target","property":"Position","value":[12.375,2,0]}' --json
 ```
 
-If more than one Studio is connected, set `BIOME_ROBLOX_STUDIO_ID` explicitly. `doctor` reports ambiguity and candidate IDs. Set `BIOME_ROBLOX_PROJECT_MARKER` for operations that must target a particular place. The adapter checks this value against the selected Studio's Workspace `BiomeProject` attribute inside every Edit operation. It never writes to the first of several sessions by default.
+Look for `"state": "Up"`. **Not connecting?** With `"state": "Down"`, the `message` beside it gives the reason. Check that the switch from step 2 is on, that only one Studio window is open, and that it holds `Lobby.rbxlx`.
 
-For MCP clients, configure the command `rbiome` with `serve --profile compact` or `serve --profile full`. Compact exposes shared discovery and read/write dispatch. Full exposes the three native names. `roblox-mcp` is an alias for `rbiome`. The shared CLI's `tree` command requires an engine tree surface, which Roblox does not register.
-
-The property source is [studio-properties.core-data](dsl/studio-properties.core-data). The editor adapter uses fixed internal Luau because names alone do not distinguish sibling instances, and the native inspector returns more than a single property. The caller cannot supply Luau, and returned rows and scan depth are bounded. `Name` and `ClassName` are read-only. Writable properties apply to `BasePart`: `Position`, `Size`, `Anchored`, `CanCollide`, and `Transparency`. Coordinates are JSON arrays and properties use Roblox capitalization.
-
-## Local demo and acceptance
-
-Generate a disposable copy with its own marker for each run. Do not copy your baseline demo into a second open Studio with the same marker.
+**4. Move the blue part.**
 
 ```sh
-python3 scripts/make_demo.py test-project/Acceptance.rbxlx
+rbiome call set_node_property '{
+  "node_id": "target",
+  "property": "Position",
+  "value": [12.375, 2, 0]
+}' --json
 ```
 
-1. Open that file in Studio and enable Studio MCP. Set `BIOME_ROBLOX_PROJECT_MARKER` to the value printed by the generator. Use `rbiome doctor` to find the connected ID, then set `BIOME_ROBLOX_STUDIO_ID` explicitly. For a targeting negative control, open a second demo generated separately and point the adapter at its ID while retaining the original marker. An Edit call should be rejected.
-2. Run `BIOME_ROBLOX_LIVE=1 uv run --project server pytest -c server/pyproject.toml -s server/tests/test_live.py -k studio_stdio`. It writes a fresh coordinate through Biome MCP stdio and reads both instances independently in Edit and Server. It starts Play, moves the player above the coin twice so normal physics drives collection, checks that the score changes from 0 to 1 without a second increment, stops Play, and confirms Edit state. Successful output includes `BIOME_DEMO_PLAY_OK` and an `expectedX` for the save check.
-3. To exercise native save, set `BIOME_ROBLOX_PLACE=test-project/Acceptance.rbxlx` before step 2. The harness checks the baseline file and marker, then requires a matching Studio name and a local PlaceId before native save and independent on-disk verification. If the file variable was omitted, save the copy locally in Studio. Run `python3 scripts/check_saved_demo.py test-project/Acceptance.rbxlx "$BIOME_ROBLOX_PROJECT_MARKER" EXPECTED_X`. As a negative control the same command against a baseline with unchanged coordinates must fail.
-4. Close the saved copy in Studio, reopen it (on macOS, `open -a RobloxStudio test-project/Acceptance.rbxlx`), refresh the Studio ID if necessary, then run `BIOME_ROBLOX_LIVE=1 BIOME_ROBLOX_REOPENED_X=EXPECTED_X uv run --project server pytest -c server/pyproject.toml -s server/tests/test_live.py -k reopened`. It requires `BIOME_DEMO_REOPEN_OK` from independent Edit reads. A manual Command Bar fallback is available in [verify_demo.luau](scripts/verify_demo.luau).
+The blue `Mover` jumps past its purple twin to 12.375, 2, 0. The reply holds the position read back from Studio:
 
-The initial installation was checked against official StudioMCP initialization. The Studio sign-in screen prevented acquiring a live place and tool catalog on the initial machine. The tests with a simulated Studio subprocess exercise Biome full and compact stdio, session selection, marker mismatch, stable IDs, and input validation, but do not count as a Studio write, saved/reopened place, or playtest.
+```json
+{"node_id":"target","property":"Position","value":[12.375,2,0]}
+```
 
-## Develop
+<details>
+<summary>Several Studio windows, another Studio location, install without a clone</summary>
 
-`dsl/roblox-tools.biome` owns the public catalog, effects, typed arguments, and native dispatch. `dsl/studio-properties.core-data` owns the property allowlist and write types. `dsl/playtest.core-data` declares demo selectors and independent playtest expectations. Python provides the official stdio transport and type codecs. The Luau binding owns native traversal, property mutation, and Studio undo recording. Generate the runtime from the pinned sibling `biome-dsl` and `biome-game-engine-core-mcp` checkouts listed in [biome.project](dsl/biome.project). Do not edit the generated Python module.
+- **Several windows.** Biome refuses to pick one for you. `rbiome doctor` then answers `Down` and names up to five Studio IDs in `message`. Set `BIOME_ROBLOX_STUDIO_ID` to the one you want. A window can get a new ID when its place closes, so unset the variable and run `rbiome doctor` again.
+- **Another location.** Biome looks for Roblox's MCP server in `/Applications/RobloxStudio.app` on macOS and in `%LOCALAPPDATA%\Roblox\mcp.bat` on Windows. For any other path, set `BIOME_ROBLOX_MCP_COMMAND` to a JSON array such as `["/path/to/StudioMCP"]`.
+- **No clone.** This installs the command without the demo place:
+
+  ```sh
+  uv tool install "git+https://github.com/german-krasnikov/biome-roblox-mcp.git#subdirectory=server"
+  ```
+
+</details>
+
+## See a place say no
+
+After the quick start, the open place carries the marker `lobby`. Now act as if you meant another place, and tell Biome to expect `arena`:
 
 ```sh
-python3 dsl/generate.py
-python3 dsl/generate.py --check
-uv run --project server pytest -c server/pyproject.toml
-uv run --project server ruff check server dsl scripts
+BIOME_ROBLOX_PROJECT_MARKER=arena \
+rbiome call set_node_property \
+  '{"node_id":"target","property":"Position","value":[-5,2,0]}' --json
 ```
+
+The command fails with exit code 1, and the part stays where it is. The message ends with:
+
+```text
+BiomeProject marker does not match the selected place
+```
+
+Now run it again without the first line. Your terminal still expects `lobby`, so the part moves back to -5, 2, 0.
+
+The check runs inside Studio, in the same script as the edit, before anything changes. It works only when you set a marker. Without one, Biome edits the one place that is open.
+
+The film shows the same check from the other side: the marker stays `lobby`, and `BIOME_ROBLOX_STUDIO_ID` points at a window that holds `arena`.
+
+## Connect Claude Code, Codex or Cursor
+
+For Claude Code or Codex, run one of these. The marker goes into the client's configuration, because an `export` in another terminal may not reach it.
+
+**Claude Code**
+
+```sh
+claude mcp add --scope user roblox -e BIOME_ROBLOX_PROJECT_MARKER=lobby \
+  -- rbiome serve --profile compact
+```
+
+**Codex**
+
+```sh
+codex mcp add roblox --env BIOME_ROBLOX_PROJECT_MARKER=lobby \
+  -- rbiome serve --profile compact
+```
+
+<details>
+<summary>Cursor and other clients that read an <code>mcpServers</code> block</summary>
+
+For Cursor, put this into `~/.cursor/mcp.json`. If the file already has an `mcpServers` block, add only the `roblox` entry. This entry has not been tried in Cursor yet.
+
+```json
+{
+  "mcpServers": {
+    "roblox": {
+      "command": "rbiome",
+      "args": ["serve", "--profile", "compact"],
+      "env": { "BIOME_ROBLOX_PROJECT_MARKER": "lobby" }
+    }
+  }
+}
+```
+
+</details>
+
+Restart the client, keep the demo place open and ask:
+
+```text
+Find the parts named Mov* in Roblox Studio.
+Move target to 12.375, 2, 0 and tell me the position you read back.
+```
+
+## Use it in your own place
+
+Give the part an ID and the place a marker. For a part named `Lamp` directly in Workspace, run this in Studio's Command Bar:
+
+```lua
+workspace.Lamp:SetAttribute("BiomeId", "lamp")
+workspace:SetAttribute("BiomeProject", "my-place")
+```
+
+Save the place to keep both. Then set the same marker in your terminal and read the part:
+
+```sh
+export BIOME_ROBLOX_PROJECT_MARKER=my-place
+rbiome call get_node_property '{"node_id":"lamp","property":"Position"}' --json
+```
+
+Change `lobby` to `my-place` in your AI client's configuration too. For several places, add one entry per place, each with its own marker. If they are open at the same time, each entry also needs its `BIOME_ROBLOX_STUDIO_ID`.
+
+- Only objects with a unique `BiomeId` can be read or changed, and only parts can be changed. `find_nodes` also lists objects that have no ID.
+- A copied place keeps its marker, so set a different one in the copy.
+
+## What you can ask for
+
+Replace the example IDs with your own.
+
+- **Find by name.** "Find everything named `Door*`." You get the name, class and ID of each match in Workspace, 25 by default and 50 at most. `*` and `?` are wildcards.
+- **Move.** "Move `lamp` to 0, 10, 0." Sets `Position`.
+- **Resize.** "Make `platform` 12 by 1 by 8 studs." Sets `Size`.
+- **Fade.** "Make `glass` half transparent." Sets `Transparency` to 0.5.
+- **Switch collisions.** "Let players walk through `door`." Sets `CanCollide` to false.
+- **Anchor.** "Anchor `crate`." Sets `Anchored` to true.
+
+In a terminal, `rbiome list` shows the three commands behind these requests. `rbiome describe set_node_property` shows what one of them expects.
+
+## How it works
+
+[![You ask to move the part target. Biome adds the project marker lobby and asks Roblox Studio. Studio checks the place and the ID, moves target past its twin and sends the new position back: 12.375, 2, 0.](docs/assets/how-it-works.svg)](AI/architecture.md)
+
+1. Your AI client calls Biome, a Python MCP server on your machine. In a terminal, `rbiome` makes the same call.
+2. Biome reaches Studio through Roblox's own local MCP server. It accepts no Luau from the caller.
+3. Inside Studio, one [fixed script](server/src/roblox_mcp/scene.luau) checks the marker, if you set one, and looks for exactly one part with your ID. If either check fails, nothing changes.
+4. The script sets the property, reads it again and returns that value.
+
+## Limits and safety
+
+- **The place check is opt-in.** No marker, no check. Set it in every terminal and AI client you use.
+- **It covers Biome only.** If your client is also connected to Roblox's own MCP server, that server can still change any place you can open.
+- **Five properties, nothing else.** Biome changes `Position`, `Size`, `Transparency`, `CanCollide` and `Anchored`. It can read `Name` and `ClassName` but not change them. It does not create, delete, script, playtest, save or publish.
+- **Undo.** The code records one Studio undo step per change. If recording cannot start, it changes nothing. Not yet confirmed in a real Studio.
+- **Edit mode only.** The code refuses to work while the place is running. Not yet confirmed in a real Studio.
+- **Large places.** Reading or changing a property is refused above 10,000 objects in Workspace or deeper than 32 levels, because Biome cannot prove that the ID is unique.
+- **Timeout.** If Studio does not answer within 20 seconds, the outcome is unknown. Read the value, or run the same command again: it sets the same value.
+
+## Roblox Studio MCP or Biome?
+
+Checked December 25, 2026, against [Roblox's documentation](https://create.roblox.com/docs/studio/mcp).
+
+- **Choose Roblox's Studio MCP server** for scripts, playtests, screenshots, assets and building. It is built into Studio.
+- **Choose Biome** for small changes to parts you have tagged. Your AI sends an ID, a property and a value, not Luau code.
+
+## Contributing
+
+The most useful contribution right now is a recorded run in a real Studio. The steps are under [Live acceptance](AI/README.md#live-acceptance). For the source map, tests and generated files, start with [AI/README.md](AI/README.md).
+
+## More from Biome
+
+| Repository | What it does |
+|---|---|
+| [unity-biome-mcp](https://github.com/german-krasnikov/unity-biome-mcp) | Edit and playtest an open Unity project from an AI client, a terminal or a chat in the editor |
+| [biome-godot-mcp](https://github.com/german-krasnikov/biome-godot-mcp) | Inspect and edit an open Godot .NET scene from a terminal |
+| [biome-cocos-mcp](https://github.com/german-krasnikov/biome-cocos-mcp) | Edit Cocos Creator scenes and assets from an MCP client or a terminal |
+| [biome-construct3-mcp](https://github.com/german-krasnikov/biome-construct3-mcp) | Find and move instances in a Construct 3 folder project |
+| [biome-mcp](https://github.com/german-krasnikov/biome-mcp) | The Python framework under these servers |
+| [biome-html](https://github.com/german-krasnikov/biome-html) | Play the browser games built with these engines |
+
+## License
+
+[MIT](LICENSE)
