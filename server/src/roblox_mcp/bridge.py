@@ -40,18 +40,24 @@ class RobloxBridge:
         marker = os.environ.get("BIOME_ROBLOX_PROJECT_MARKER")
         if marker is not None:
             args["marker"] = bounded(marker, "BiomeProject marker")
-        target = os.environ.get("BIOME_ROBLOX_STUDIO_ID")
-        async with self.studio.connected() as session:
-            instances = await session.wait_for_session(self.studio.session_wait)
+        target = os.environ.get("BIOME_ROBLOX_STUDIO_ID") or None
+        if args["operation"] == "set" and marker is None and target is None:
+            # Windows connect one by one, so a single listed window does not prove that no other one is open.
+            raise StudioError(
+                "Say which place to change: set BIOME_ROBLOX_PROJECT_MARKER to its marker, or "
+                "BIOME_ROBLOX_STUDIO_ID to its window, which `rbiome doctor` shows."
+            )
+        async with self.studio.connected(target) as session:
+            instances = await session.wait_for_session(self.studio.session_wait, target)
+            if args["operation"] == "probe" and not target:
+                instances = await session.all_sessions(self.studio.other_windows_wait)
             if target:
-                instance = next((row for row in instances if row["studio_id"] == target), None)
-                if instance is None:
-                    raise StudioError("BIOME_ROBLOX_STUDIO_ID does not match an open Studio session.")
+                instance = next(row for row in instances if row["studio_id"] == target)
             elif len(instances) == 1:
                 instance = instances[0]
             else:
-                ids = ", ".join(row["studio_id"][:128] for row in instances[:5])
-                raise StudioError(f"Multiple Studio sessions are open. Set BIOME_ROBLOX_STUDIO_ID ({ids}).")
+                ids = ", ".join(f"{row['studio_id'][:128]} = {row['name'][:40]}" for row in instances[:5])
+                raise StudioError(f"Multiple Studio sessions are open. Set BIOME_ROBLOX_STUDIO_ID to one of them: {ids}")
             result = await session.edit(instance["studio_id"], script(args))
             if args["operation"] == "probe":
                 result["studio_id"] = instance["studio_id"]

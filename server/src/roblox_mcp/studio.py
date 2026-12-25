@@ -17,6 +17,8 @@ LIST = "list_roblox_studios"
 RUN = "execute_luau"
 # Max seconds to wait for Studio to register its session within one connection.
 SESSION_WAIT_SECS: float = 15.0
+# `doctor` shows people which window to name, so it also waits for windows that connect after the first one.
+OTHER_WINDOWS_WAIT_SECS: float = 3.0
 # Poll interval when waiting for catalog or session readiness.
 SESSION_POLL_INTERVAL: float = 0.5
 RESULT_PREFIX = "BIOME_STUDIO_RESULT="
@@ -131,13 +133,15 @@ class DirectStudio:
         *,
         timeout: float = 20,
         session_wait: float = SESSION_WAIT_SECS,
+        other_windows_wait: float = OTHER_WINDOWS_WAIT_SECS,
     ):
         self.process = process
         self.timeout = timeout
         self.session_wait = session_wait
+        self.other_windows_wait = other_windows_wait
 
     @asynccontextmanager
-    async def connected(self):
+    async def connected(self, studio_id: str | None = None):
         # Allow time for connection + catalog polling + session polling.
         total_timeout = self.timeout + 2 * self.session_wait
         try:
@@ -156,9 +160,9 @@ class DirectStudio:
                         tools = await session.list_tools()
                         catalog = {tool.name: tool.input_schema for tool in tools.tools}
                     studio_session = StudioSession(session, catalog)
-                    # Poll until at least one Studio instance registers with StudioMCP.
+                    # Poll until the wanted Studio instance, or any, registers with StudioMCP.
                     if LIST in catalog and self.session_wait > 0:
-                        await studio_session.wait_for_session(self.session_wait)
+                        await studio_session.wait_for_session(self.session_wait, studio_id)
                     yield studio_session
         except Exception as exc:
             if isinstance(exc, StudioError):
@@ -187,18 +191,30 @@ class StudioSession:
     async def instances(self) -> list[dict]:
         return studio_instances(await self.call(LIST, {}))
 
-    async def wait_for_session(self, timeout: float) -> list[dict]:
-        """Poll list_roblox_studios until at least one session appears or timeout expires."""
+    async def wait_for_session(self, timeout: float, studio_id: str | None = None) -> list[dict]:
+        """Poll list_roblox_studios until the wanted session, or any, appears or timeout expires."""
         deadline = time.monotonic() + timeout
         while True:
             rows = await self.instances()
-            if rows:
+            if any(studio_id in (None, row["studio_id"]) for row in rows):
                 return rows
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                if rows:
+                    raise StudioError("BIOME_ROBLOX_STUDIO_ID does not match an open Studio session.")
                 raise StudioError(
                     "No Studio sessions are connected. Open a place and enable Studio as MCP server."
                 )
+            await anyio.sleep(min(SESSION_POLL_INTERVAL, remaining))
+
+    async def all_sessions(self, wait: float) -> list[dict]:
+        """List the sessions after giving late windows time to connect."""
+        deadline = time.monotonic() + wait
+        while True:
+            rows = await self.instances()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return rows
             await anyio.sleep(min(SESSION_POLL_INTERVAL, remaining))
 
     async def edit(self, studio_id: str, code: str) -> dict:

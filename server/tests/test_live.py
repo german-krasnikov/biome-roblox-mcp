@@ -40,7 +40,7 @@ async def test_live_studio_stdio():
     file = Path(file_arg).resolve(strict=True) if file_arg else None
     if file is not None:
         check_saved(file, marker, original[0])
-    async with DirectStudio(timeout=120).connected() as direct:
+    async with DirectStudio(timeout=120).connected(studio_id) as direct:
         initial = await observe(direct, studio_id, marker)
         assert_snapshot(initial, original, playing=False, collected=False)
         if file is not None:
@@ -74,7 +74,7 @@ async def test_live_reopened_place():
     if not expected:
         pytest.skip("run after saving and reopening with BIOME_ROBLOX_REOPENED_X set")
     studio_id, marker = fixture()
-    async with DirectStudio().connected() as direct:
+    async with DirectStudio().connected(studio_id) as direct:
         actual = await observe(direct, studio_id, marker)
     assert_snapshot(actual, [float(expected), *EXPECT["initial_target"][1:]],
                     playing=False, collected=False)

@@ -61,7 +61,7 @@ The blue `Mover` jumps past its purple twin to 12.375, 2, 0. The reply holds the
 <details>
 <summary>Several Studio windows, another Studio location, install without a clone</summary>
 
-- **Several windows.** `rbiome doctor` lists up to five IDs in `message`. Set `BIOME_ROBLOX_STUDIO_ID` to the one you want. Without it, Biome can pick the window that connects first. If your ID is not found, try again; a window can get a new one when its place closes.
+- **Several windows.** `rbiome doctor` lists up to five IDs with their place names in `message`. Set `BIOME_ROBLOX_STUDIO_ID` to the one you want, and Biome waits up to 15 seconds for that window. Without an ID, Biome uses the window that connects first. It changes a place there only if your marker fits, so two open copies of one place need the ID. A window can get a new ID when its place closes.
 - **Another location.** Biome looks for Roblox's MCP server in `/Applications/RobloxStudio.app` on macOS and in `%LOCALAPPDATA%\Roblox\mcp.bat` on Windows. For any other path, set `BIOME_ROBLOX_MCP_COMMAND` to a JSON array such as `["/path/to/StudioMCP"]`.
 - **No clone.** This installs the command without the demo place:
 
@@ -89,7 +89,7 @@ BiomeProject marker does not match the selected place
 
 Now run it again without the first line. Your terminal still expects `lobby`, so the part moves back to -5, 2, 0.
 
-The check runs inside Studio, in the same script as the edit, before anything changes. It works only when you set a marker. Without one, Biome edits the place it finds open.
+The check runs inside Studio, in the same script as the edit, before anything changes. It works only when you set a marker. Without a marker, Biome changes nothing unless you name the window with `BIOME_ROBLOX_STUDIO_ID`.
 
 ## Connect Claude Code, Codex or Cursor
 
@@ -187,7 +187,7 @@ In a terminal, `rbiome list` shows the six commands behind these requests. `rbio
 
 ## Limits and safety
 
-- **The place check is opt-in.** No marker, no check. Set it in every terminal and AI client you use, above all with several windows open.
+- **The place check needs a marker.** Without one, Biome still reads the first open place it finds. Set the marker in every terminal and AI client you use.
 - **It covers Biome only.** If your client is also connected to Roblox's own MCP server, that server can still change any place you can open.
 - **It changes five properties, nothing else:** `Position`, `Size`, `Transparency`, `CanCollide` and `Anchored`. It does not create, delete, write scripts, playtest, save or publish.
 - **A snapshot sends your script source to your AI client.** Ask for `include_source: false` to leave it out. Only [these classes](dsl/studio-snapshot.core-data) come with properties, so a MeshPart has no position or size.

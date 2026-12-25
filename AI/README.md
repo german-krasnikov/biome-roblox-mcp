@@ -24,7 +24,7 @@ This repository is a Biome adapter for Roblox Studio, built on Roblox's local St
 | Classes and properties in a snapshot | [studio-snapshot.core-data](../dsl/studio-snapshot.core-data) | A new value type needs a case in `typedValue`, a new service an entry in the root list, both in `scene.luau` |
 | Argument validation, row limit range, ID and glob length | `bridge.py` | Argument descriptions in `roblox-tools.biome`; `scene.luau` repeats the 128 limit on the IDs it returns |
 | Glob rules, scan limits, place and Edit guards, undo, read-back, snapshot services and page size | `scene.luau` | Nothing generated |
-| Time limits: 20 seconds for work, 15 seconds each for the tool list and the session | `studio.py`: `timeout`, `SESSION_WAIT_SECS` | [README.md](../README.md) names the sum, 50 seconds |
+| Time limits: 20 seconds for work, 15 seconds each for the tool list and the session, 3 for other windows in `doctor` | `studio.py`: `timeout`, `SESSION_WAIT_SECS`, `OTHER_WINDOWS_WAIT_SECS` | [README.md](../README.md) names the sum, 50 seconds |
 | Guide text served to agents | `server.py`, `BATCH_SKILL` | Names `Position` and `Size`; does not mention the tree, `list_components` or the snapshot |
 | Live scenario selectors and expected values | [playtest.core-data](../dsl/playtest.core-data) | `make_demo.py`, `check_saved_demo.py`, `verify_demo.luau`, `test_play_acceptance.py`, `test_demo_files.py` and the examples in `server.py` repeat the values |
 | Refusal message, demo part names and values shown to users | `scene.luau`, `make_demo.py` | `fake_studio.py` and `test_stdio.py` keep their own copy of the message; [README.md](../README.md); the SVG text in `docs/assets/`, edited by hand (no generator here) |
@@ -73,7 +73,7 @@ assert line.split()[-1] == core["source"]["git"].split("#")[-1], "core pins diff
 EOF
 ```
 
-The test command reports 29 passed. If you let pytest collect `test_live.py` too, it reports 29 passed and 2 skipped. None of these tests runs `scene.luau`: `fake_studio.py` stands in for Studio and has its own copy of the marker check, the tree limit and the snapshot pages. The [live test](#live-acceptance) covers `find_nodes` and reading and writing `Position` in the right place. Nothing automated covers, in the real script, the tree, `list_components`, the snapshot, duplicate IDs, scan limits, the `BasePart` refusal, the Edit mode refusal, undo, `doctor` or the other properties. Check by hand the one you change.
+The test command reports 37 passed. If you let pytest collect `test_live.py` too, it reports 37 passed and 2 skipped. None of these tests runs `scene.luau`: `fake_studio.py` stands in for Studio and has its own copy of the marker check, the tree limit and the snapshot pages. The [live test](#live-acceptance) covers `find_nodes` and reading and writing `Position` in the right place. Nothing automated covers, in the real script, the tree, `list_components`, the snapshot, duplicate IDs, scan limits, the `BasePart` refusal, the Edit mode refusal, undo, `doctor` or the other properties. Check by hand the one you change.
 
 Regeneration, only after a change in `dsl/`:
 
@@ -89,8 +89,8 @@ It needs Node, a `biome-game-engine-core-mcp` checkout beside this repository an
 | Name | Read in | Meaning |
 |---|---|---|
 | `BIOME_ROBLOX_MCP_COMMAND` | `studio.py` | JSON string array that replaces the StudioMCP launcher |
-| `BIOME_ROBLOX_STUDIO_ID` | `bridge.py` | Studio session to use. Required when several are open. Empty means unset |
-| `BIOME_ROBLOX_PROJECT_MARKER` | `bridge.py` | Expected `Workspace` attribute `BiomeProject`. Unset means no check. Empty is an error |
+| `BIOME_ROBLOX_STUDIO_ID` | `bridge.py` | Studio session to use, waited for up to 15 seconds. Required when several are open. Empty means unset |
+| `BIOME_ROBLOX_PROJECT_MARKER` | `bridge.py` | Expected `Workspace` attribute `BiomeProject`. Unset means no check, and then a change needs the ID. Empty is an error |
 | `BIOME_ROBLOX_LIVE` | `test_live.py` | `1` enables the live tests |
 | `BIOME_ROBLOX_PLACE` | `test_live.py` | Disposable `.rbxlx` file to check and save |
 | `BIOME_ROBLOX_REOPENED_X` | `test_live.py` | Enables the reopen test with this expected X |
@@ -174,7 +174,7 @@ Unless the table above covers it, behaviour inside Studio is read from the sourc
 - Writes: `Position`, `Size`, `Anchored`, `CanCollide`, `Transparency` on a `BasePart`. `get_node_property` reads those, plus `Name` and `ClassName` on any instance.
 - `Position` and `Size` take three numbers from -1000000 to 1000000, and `Size` values must be positive. `Transparency` is 0 to 1. `Anchored` and `CanCollide` take JSON booleans.
 - An instance needs a string attribute `BiomeId`, 1 to 128 UTF-8 bytes, unique in `Workspace`. No command adds it.
-- The place check is off until you set a marker. A copied place file keeps its marker.
+- The place check is off until you set a marker. A copied place file keeps its marker, so two open copies pass the same check. Set `BIOME_ROBLOX_STUDIO_ID` then.
 - The check covers this adapter only. A client that is also connected to [Roblox's MCP server](https://create.roblox.com/docs/studio/mcp) can change places through it.
 - A scan stops after 10,000 instances or does not go below depth 32. `find_nodes` then returns `truncated: true`; `list_components`, property reads and writes are refused.
 - `get_scene_tree` returns depth 3 and 200 nodes by default, 10 and 500 at most, breadth first, counting the root. `truncated` reports the node cap only, not levels cut off by `depth`. Text output asks for 50 nodes instead of 200, in `rbiome tree`, `rbiome call` and the compact profile. Use JSON output, or raise `--limit` (`limit` in the compact profile); `max_nodes` alone still prints 50 rows.
@@ -186,7 +186,7 @@ Unless the table above covers it, behaviour inside Studio is read from the sourc
 - `get_place_snapshot` covers `Workspace`, `Lighting`, `ServerScriptService`, `StarterGui`, `ReplicatedStorage` and `StarterPlayerScripts`. It returns script source unless `include_source` is false, so secrets in scripts reach the client. It has no instance or depth limit and scans again for every page. Other services, such as `ServerStorage`, are left out. Classes that are not in `studio-snapshot.core-data`, such as `MeshPart`, come with empty `props`.
 - Defect: `studio-snapshot.core-data` lists `Players` and `StarterPlayer`, but `scene.luau` never visits these two, so their values are missing.
 - Defect: pages are cut near 55,000 characters, but an instance is never split. One whose JSON has about 70,000 characters or more makes its page fail with `StudioMCP did not return a valid result`. In JSON a newline, tab or quote counts twice, so a script can fail from about 60,000 characters.
-- Defect: the session wait ends when the first Studio appears. With several windows open and no `BIOME_ROBLOX_STUDIO_ID`, a window that connects later is missed and the first one is used. With an ID set, the call can fail with `does not match an open Studio session`; repeat it.
+- Without `BIOME_ROBLOX_STUDIO_ID` the session wait ends when the first Studio appears. A read then uses that window, even if another one connects later. A change is refused unless a marker or an ID is set. `doctor` waits three more seconds and lists every window that has connected by then. How far apart real windows connect is not measured.
 - `find_nodes` returns 25 rows by default and 50 at most, with no positions. It also returns `truncated: true` when more instances match than `limit`. Its glob folds ASCII case only.
 - One operation has 50 seconds, including the start of a new StudioMCP process: 20 for work and twice 15 for waiting. With no Studio connected it fails after about 15.
 - Every operation starts StudioMCP again, also under `rbiome serve`, and pays the wait for Studio to join it. That was about 4 seconds per call in the run above.

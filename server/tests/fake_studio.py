@@ -72,10 +72,16 @@ def fixture(method, params):
             STATE.write_text(json.dumps(state))
             # Simulate Studio not yet connected to this StudioMCP process.
             return {"content": [{"type": "text", "text": json.dumps([])}]}
-        return {"content": [{"type": "text", "text": json.dumps(state["studios"])}]}
+        # A second window can connect to the same StudioMCP process some polls later.
+        late = state.get("late_delay", 0)
+        if late > 0:
+            state["late_delay"] = late - 1
+            STATE.write_text(json.dumps(state))
+        shown = state["studios"] + (state.get("late_studios", []) if late <= 0 else [])
+        return {"content": [{"type": "text", "text": json.dumps(shown)}]}
     sent = params["arguments"]
     assert sent["datamodel_type"] == "Edit"
-    assert sent["studio_id"] in {studio["id"] for studio in state["studios"]}
+    assert sent["studio_id"] in {studio["id"] for studio in state["studios"] + state.get("late_studios", [])}
     line = sent["code"].splitlines()[0]
     payload = bytes(map(int, re.findall(r"\\(\d{3})", line)))
     args = json.loads(payload)
