@@ -215,9 +215,9 @@ The most useful contribution right now is a recorded run of the refusal, and of 
 | Repository | What it does |
 |---|---|
 | [unity-biome-mcp](https://github.com/german-krasnikov/unity-biome-mcp) | Edit and playtest an open Unity project from an AI client, a terminal or a chat in the editor |
-| [biome-godot-mcp](https://github.com/german-krasnikov/biome-godot-mcp) | Inspect and edit an open Godot .NET scene from a terminal |
+| [biome-godot-mcp](https://github.com/german-krasnikov/biome-godot-mcp) | Read and edit an open Godot .NET scene from an AI client or a terminal |
 | [biome-cocos-mcp](https://github.com/german-krasnikov/biome-cocos-mcp) | Edit Cocos Creator scenes and assets from an MCP client or a terminal |
-| [biome-construct3-mcp](https://github.com/german-krasnikov/biome-construct3-mcp) | Find and move instances in a Construct 3 folder project |
+| [biome-construct3-mcp](https://github.com/german-krasnikov/biome-construct3-mcp) | Read a Construct 3 folder project and move its instances |
 | [biome-mcp](https://github.com/german-krasnikov/biome-mcp) | The Python framework under these servers |
 | [biome-html](https://github.com/german-krasnikov/biome-html) | Play the browser games built with these engines |
 
